@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>爬梯熱量助手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap');
+        body { 
+            font-family: 'Noto Sans TC', sans-serif; 
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* 隱藏滾動條但保持功能 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="bg-gray-50 flex flex-col min-h-screen">
+
+    <header class="bg-orange-500 text-white p-4 shadow-md sticky top-0 z-10">
+        <h1 class="text-xl font-bold text-center flex justify-center items-center">
+            <span class="mr-2">🧗‍♂️</span> 爬梯熱量助手
+        </h1>
+    </header>
+
+    <main class="flex-grow p-4 max-w-md mx-auto w-full space-y-4">
+        
+        <section class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase mb-1">體重 (kg)</label>
+                    <input type="number" id="weight" inputmode="decimal" placeholder="60" 
+                        class="w-full text-lg p-3 bg-gray-50 border-none rounded-xl focus:ring-2 focus:ring-orange-300 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase mb-1">單階高 (cm)</label>
+                    <input type="number" id="stepHeight" inputmode="decimal" value="16" 
+                        class="w-full text-lg p-3 bg-gray-50 border-none rounded-xl focus:ring-2 focus:ring-orange-300 outline-none">
+                </div>
+            </div>
+            
+            <div class="mb-6">
+                <label class="block text-xs font-bold text-gray-400 uppercase mb-1">總爬升階數</label>
+                <input type="number" id="steps" inputmode="numeric" placeholder="請輸入階數" 
+                    class="w-full text-2xl p-4 bg-gray-50 border-none rounded-xl focus:ring-2 focus:ring-orange-300 outline-none font-bold text-orange-600">
+            </div>
+
+            <button onclick="calculate()" 
+                class="w-full bg-orange-500 active:bg-orange-600 text-white font-black py-4 rounded-2xl shadow-lg transition-transform active:scale-95 text-lg">
+                紀錄並計算
+            </button>
+        </section>
+
+        <section id="resultContainer" class="hidden bg-gradient-to-br from-orange-400 to-orange-500 rounded-2xl p-6 text-white shadow-xl animate-in fade-in slide-in-from-bottom-4">
+            <div class="flex justify-between items-center">
+                <div>
+                    <p class="text-orange-100 text-sm">本次消耗熱量</p>
+                    <div class="text-5xl font-black mt-1"><span id="calories">0</span> <small class="text-xl font-normal">kcal</small></div>
+                </div>
+                <div class="text-center bg-white/20 p-3 rounded-xl backdrop-blur-md">
+                    <div class="text-3xl">🍪</div>
+                    <p class="text-[10px] mt-1 font-bold">約 <span id="biscuitCount">0</span> 片</p>
+                </div>
+            </div>
+            <p id="comparison" class="mt-4 text-sm font-medium bg-black/10 p-2 rounded-lg italic text-center text-orange-50"></p>
+        </section>
+
+        <section class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100 flex-grow">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="font-bold text-gray-800 flex items-center">
+                    <span class="mr-2">📜</span> 最近紀錄
+                </h2>
+                <button onclick="clearHistory()" class="text-xs text-red-400">清除紀錄</button>
+            </div>
+            <div id="historyList" class="space-y-3 max-h-[300px] overflow-y-auto no-scrollbar text-sm text-gray-500 italic">
+                尚未有紀錄，開始爬樓梯吧！
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-white border-t border-gray-100 p-4 sticky bottom-0 flex justify-between items-center">
+        <div class="text-gray-400 text-xs font-bold uppercase">累計消耗</div>
+        <div class="text-orange-600 font-black text-xl" id="totalStats">0 kcal</div>
+    </footer>
+
+    <script>
+        window.onload = () => displayHistory();
+
+        function calculate() {
+            const w = parseFloat(document.getElementById('weight').value);
+            const h = parseFloat(document.getElementById('stepHeight').value);
+            const s = parseFloat(document.getElementById('steps').value);
+
+            if (!w || !s) { alert("請填寫體重與階數！"); return; }
+
+            // 計算公式： kcal = 體重(kg) * 總高度(m) * 係數(0.02396)
+            const kcal = (w * (s * h / 100) * 0.02396).toFixed(1);
+            const biscuit = (kcal / 50).toFixed(1);
+
+            // 更新介面
+            document.getElementById('resultContainer').classList.remove('hidden');
+            document.getElementById('calories').innerText = kcal;
+            document.getElementById('biscuitCount').innerText = biscuit;
+            document.getElementById('comparison').innerText = biscuit >= 0.5 
+                ? `太棒了！你剛才燒掉了約 ${biscuit} 片夾心餅乾！`
+                : `積少成多，離半片餅乾不遠了，加油！`;
+
+            // 存儲
+            saveRecord(s, kcal);
+            
+            // 手機震動回饋 (如果裝置支援)
+            if (navigator.vibrate) navigator.vibrate(50);
+        }
+
+        function saveRecord(steps, kcal) {
+            const history = JSON.parse(localStorage.getItem('climbData') || '[]');
+            history.unshift({
+                date: new Date().toLocaleDateString('zh-TW', {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}),
+                steps, kcal
+            });
+            localStorage.setItem('climbData', JSON.stringify(history.slice(0, 20))); // 只留前20筆
+            displayHistory();
+        }
+
+        function displayHistory() {
+            const history = JSON.parse(localStorage.getItem('climbData') || '[]');
+            const list = document.getElementById('historyList');
+            const totalDisplay = document.getElementById('totalStats');
+            
+            if (history.length === 0) {
+                list.innerHTML = '尚未有紀錄';
+                totalDisplay.innerText = '0 kcal';
+                return;
+            }
+
+            let total = 0;
+            list.innerHTML = history.map(item => {
+                total += parseFloat(item.kcal);
+                return `
+                    <div class="flex justify-between items-center bg-gray-50 p-3 rounded-xl">
+                        <div class="text-xs text-gray-400">${item.date}</div>
+                        <div class="font-bold text-gray-700">${item.steps} 階</div>
+                        <div class="font-black text-orange-500">${item.kcal} <small>kcal</small></div>
+                    </div>
+                `;
+            }).join('');
+            totalDisplay.innerText = `${total.toFixed(1)} kcal`;
+        }
+
+        function clearHistory() {
+            if (confirm('確定清空？')) {
+                localStorage.removeItem('climbData');
+                displayHistory();
+                document.getElementById('resultContainer').classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
